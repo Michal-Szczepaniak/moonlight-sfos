@@ -2,19 +2,27 @@ import QtQuick 2.0
 import Sailfish.Silica 1.0
 
 Dialog {
+    allowedOrientations: Orientation.All
 
-    SilicaFlickable {
-        anchors.fill: parent
-        flickableDirection: Flickable.VerticalFlick
-        contentHeight: column.height
+    Column {
+        id: column
+        width: parent.width
 
-        Column {
-            id: column
-            width: parent.width
 
-            DialogHeader {
-                title: qsTr("Pair")
-            }
+        DialogHeader {
+            id: header
+            title: qsTr("Pair")
+        }
+
+        TextField {
+            id: address
+            description: qsTr("IP address")
+        }
+    }
+
+    onDone: {
+        if (result == DialogResult.Accepted) {
+            computerModel.addComputer(address.text)
         }
     }
 }

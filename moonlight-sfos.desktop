@@ -2,7 +2,7 @@
 Type=Application
 X-Nemo-Application-Type=silica-qt5
 Icon=moonlight-sfos
-Exec=moonlight-sfos
+Exec=moonlight-sfos -plugin evdevtablet
 Name=moonlight-sfos
 # translation example:
 # your app name in German locale (de)
@@ -18,3 +18,4 @@ OrganizationName=org.myorg
 ApplicationName=moonlight-sfos
 # Add the required permissions here
 Permissions=
+Sandboxing=Disabled

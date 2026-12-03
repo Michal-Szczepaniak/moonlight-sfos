@@ -11,8 +11,18 @@ BuildRequires:  pkgconfig(sailfishapp) >= 1.0.2
 BuildRequires:  pkgconfig(Qt5Core)
 BuildRequires:  pkgconfig(Qt5Qml)
 BuildRequires:  pkgconfig(Qt5Quick)
-BuildRequires:  openssl-static
+BuildRequires:  pkgconfig(Qt5OpenGL)
+BuildRequires:  pkgconfig(Qt5OpenGLExtensions)
+BuildRequires:  pkgconfig(gstreamer-1.0)
+BuildRequires:  pkgconfig(gstreamer-video-1.0)
+BuildRequires:  pkgconfig(gstreamer-app-1.0)
+BuildRequires:  pkgconfig(nemo-gstreamer-interfaces-1.0)
+BuildRequires:  pkgconfig(egl)
+BuildRequires:  pkgconfig(audioresource-qt)
+BuildRequires:  pkgconfig(sdl2)
+BuildRequires:  openssl-devel
 BuildRequires:  desktop-file-utils
+BuildRequires:  pkgconfig(nemonotifications-qt5)
 BuildRequires:  cmake
 
 %description
