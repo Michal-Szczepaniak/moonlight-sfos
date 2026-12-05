@@ -212,6 +212,7 @@ void Session::startStream(Player *player)
         connectionCallbacks.stageFailed = &Session::connectionStageFailed;
         connectionCallbacks.logMessage = &Session::connectionLogMessage;
         connectionCallbacks.rumble = &Session::connectionRumble;
+        connectionCallbacks.setMotionEventState = &Session::connectionSetMotionEventState;
 
         DECODER_RENDERER_CALLBACKS decoderCallbacks = {};
         decoderCallbacks.setup = &Session::decoderSetup;
@@ -477,14 +478,24 @@ void Session::sendPen(int eventType, const QTabletEvent &event)
     );
 }
 
-void Session::sendControllerArrival(int slot, int activeMask, int type)
+void Session::sendControllerArrival(int slot, int activeMask, int type, bool motion)
 {
     const uint32_t supportedButtons = A_FLAG | B_FLAG | X_FLAG | Y_FLAG
         | UP_FLAG | DOWN_FLAG | LEFT_FLAG | RIGHT_FLAG
         | LB_FLAG | RB_FLAG | PLAY_FLAG | BACK_FLAG
         | LS_CLK_FLAG | RS_CLK_FLAG | SPECIAL_FLAG;
 
-    LiSendControllerArrivalEvent(slot, activeMask, type, supportedButtons, LI_CCAP_ANALOG_TRIGGERS | LI_CCAP_RUMBLE);
+    uint16_t capabilities = LI_CCAP_ANALOG_TRIGGERS | LI_CCAP_RUMBLE;
+    if (motion) {
+        capabilities |= LI_CCAP_ACCEL | LI_CCAP_GYRO;
+    }
+
+    LiSendControllerArrivalEvent(slot, activeMask, type, supportedButtons, capabilities);
+}
+
+void Session::sendControllerMotion(int slot, int motionType, float x, float y, float z)
+{
+    LiSendControllerMotionEvent(slot, motionType, x, y, z);
 }
 
 void Session::sendControllerState(
@@ -540,6 +551,13 @@ void Session::connectionRumble(
 {
     if (s_active) {
         emit s_active->rumble(controllerNumber, lowFrequencyMotor, highFrequencyMotor);
+    }
+}
+
+void Session::connectionSetMotionEventState(uint16_t controllerNumber, uint8_t motionType, uint16_t reportRateHz)
+{
+    if (s_active) {
+        emit s_active->motionEventStateChanged(controllerNumber, motionType, reportRateHz);
     }
 }
 

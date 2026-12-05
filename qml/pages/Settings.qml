@@ -157,6 +157,13 @@ Page {
                 onCheckedChanged: streamingPreferences.phoneRumble = checked
             }
 
+            TextSwitch {
+                text: qsTr("Phone gyro")
+                description: qsTr("Send the phone's gyroscope and accelerometer as the first gamepad's motion sensors")
+                checked: streamingPreferences.phoneMotion
+                onCheckedChanged: streamingPreferences.phoneMotion = checked
+            }
+
             SectionHeader {
                 text: qsTr("Diagnostics")
             }

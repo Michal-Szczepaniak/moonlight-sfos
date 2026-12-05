@@ -304,6 +304,7 @@ Page {
     Gamepads {
         id: gamepads
         phoneRumble: streamingPreferences.phoneRumble
+        phoneMotion: streamingPreferences.phoneMotion
     }
 
     Component.onCompleted: gamepads.session = session

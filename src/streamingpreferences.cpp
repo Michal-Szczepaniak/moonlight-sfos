@@ -12,6 +12,7 @@
 #define SER_TOUCHPASSTHROUGH "streaming/touchPassthrough"
 #define SER_TRACKPADMODE "streaming/trackpadMode"
 #define SER_PHONERUMBLE "streaming/phoneRumble"
+#define SER_PHONEMOTION "streaming/phoneMotion"
 
 #define DEFAULT_WIDTH 1280
 #define DEFAULT_HEIGHT 720
@@ -102,6 +103,11 @@ bool StreamingPreferences::getPhoneRumble() const
     return _settings.value(SER_PHONERUMBLE, false).toBool();
 }
 
+bool StreamingPreferences::getPhoneMotion() const
+{
+    return _settings.value(SER_PHONEMOTION, false).toBool();
+}
+
 void StreamingPreferences::setWidth(int width)
 {
     if (store(SER_WIDTH, width)) emit widthChanged();
@@ -150,6 +156,11 @@ void StreamingPreferences::setTrackpadMode(bool trackpadMode)
 void StreamingPreferences::setPhoneRumble(bool phoneRumble)
 {
     if (store(SER_PHONERUMBLE, phoneRumble)) emit phoneRumbleChanged();
+}
+
+void StreamingPreferences::setPhoneMotion(bool phoneMotion)
+{
+    if (store(SER_PHONEMOTION, phoneMotion)) emit phoneMotionChanged();
 }
 
 bool StreamingPreferences::store(const char *key, const QVariant &value)

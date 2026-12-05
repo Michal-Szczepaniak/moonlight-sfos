@@ -15,6 +15,7 @@ pkg_search_module(EGL egl REQUIRED)
 pkg_search_module(OPENGL_EXTENSIONS Qt5OpenGLExtensions REQUIRED)
 pkg_search_module(SDL2 sdl2 REQUIRED)
 pkg_search_module(QT5FEEDBACK Qt5Feedback REQUIRED)
+pkg_search_module(QT5SENSORS Qt5Sensors REQUIRED)
 
 set(THREADS_PREFER_PTHREAD_FLAG ON)
 find_package(Threads REQUIRED)
@@ -49,6 +50,7 @@ target_include_directories(moonlight-sfos PRIVATE
     ${EGL_INCLUDE_DIRS}
     ${SDL2_INCLUDE_DIRS}
     ${QT5FEEDBACK_INCLUDE_DIRS}
+    ${QT5SENSORS_INCLUDE_DIRS}
     $<BUILD_INTERFACE:
     ${SAILFISH_INCLUDE_DIRS}
 >)
@@ -70,6 +72,7 @@ target_link_libraries(moonlight-sfos
     ${OPENGL_EXTENSIONS_STATIC_LDFLAGS}
     ${SDL2_LDFLAGS}
     ${QT5FEEDBACK_LDFLAGS}
+    ${QT5SENSORS_LDFLAGS}
 )
 
 target_compile_options(moonlight-sfos PRIVATE

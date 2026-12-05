@@ -52,7 +52,8 @@ public:
 
     bool eventFilter(QObject *watched, QEvent *event) override;
 
-    void sendControllerArrival(int slot, int activeMask, int type);
+    void sendControllerArrival(int slot, int activeMask, int type, bool motion);
+    void sendControllerMotion(int slot, int motionType, float x, float y, float z);
     void sendControllerState(
         int slot,
         int activeMask,
@@ -94,6 +95,7 @@ private:
         unsigned short lowFrequencyMotor,
         unsigned short highFrequencyMotor
     );
+    static void connectionSetMotionEventState(uint16_t controllerNumber, uint8_t motionType, uint16_t reportRateHz);
     static int decoderSetup(int videoFormat, int width, int height, int redrawRate, void *context, int decoderFlags);
     static void decoderStart();
     static int decoderSubmitDecodeUnit(PDECODE_UNIT decodeUnit);
@@ -117,6 +119,7 @@ signals:
     void error(QString message);
     void statsChanged();
     void rumble(int slot, int lowFrequency, int highFrequency);
+    void motionEventStateChanged(int slot, int motionType, int reportRateHz);
     void appChanged();
     void streamingChanged();
     void stopRequested();

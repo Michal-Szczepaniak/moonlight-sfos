@@ -17,6 +17,8 @@ Gamepads::Gamepads(QObject *parent)
     _pollTimer.setInterval(8);
     connect(&_pollTimer, &QTimer::timeout, this, &Gamepads::pollEvents);
     _pollTimer.start();
+
+    connect(&_phoneMotion, &PhoneMotion::motion, this, &Gamepads::sendMotion);
 }
 
 Gamepads::~Gamepads()
@@ -64,7 +66,8 @@ void Gamepads::addController(int deviceIndex)
         SDL_GameControllerSetPlayerIndex(controller, slot);
         qDebug() << "Gamepad" << SDL_GameControllerName(controller) << "in slot" << slot;
         if (_session) {
-            _session->sendControllerArrival(slot, activeMask(), moonlightControllerType(controller));
+            const int type = moonlightControllerType(controller);
+            _session->sendControllerArrival(slot, activeMask(), type, hasPhoneMotion(slot));
         }
         return;
     }
@@ -82,6 +85,9 @@ void Gamepads::removeController(int instanceId)
     SDL_GameControllerClose(_controllers[slot]);
     _controllers[slot] = nullptr;
     qDebug() << "Gamepad removed from slot" << slot;
+    if (slot == MotionSlot) {
+        stopMotion();
+    }
 
     if (_session) {
         _session->sendControllerState(slot, activeMask(), 0, 0, 0, 0, 0, 0, 0);
@@ -92,7 +98,8 @@ void Gamepads::announceControllers()
 {
     for (int slot = 0; slot < MaxControllers; slot++) {
         if (_controllers[slot] && _session) {
-            _session->sendControllerArrival(slot, activeMask(), moonlightControllerType(_controllers[slot]));
+            const int type = moonlightControllerType(_controllers[slot]);
+            _session->sendControllerArrival(slot, activeMask(), type, hasPhoneMotion(slot));
         }
     }
 }
@@ -283,16 +290,64 @@ void Gamepads::setSession(Session *session)
 
     if (_session) {
         disconnect(_session, &Session::streamStarted, this, &Gamepads::announceControllers);
+        disconnect(_session, &Session::streamStopped, this, &Gamepads::stopMotion);
         disconnect(_session, &Session::rumble, this, &Gamepads::rumble);
+        disconnect(_session, &Session::motionEventStateChanged, this, &Gamepads::setMotionEventState);
     }
 
     _phoneEffect.stop();
+    stopMotion();
     _session = session;
     if (_session) {
         connect(_session, &Session::streamStarted, this, &Gamepads::announceControllers);
+        connect(_session, &Session::streamStopped, this, &Gamepads::stopMotion);
         connect(_session, &Session::rumble, this, &Gamepads::rumble);
+        connect(_session, &Session::motionEventStateChanged, this, &Gamepads::setMotionEventState);
     }
     emit sessionChanged();
+}
+
+bool Gamepads::getPhoneMotion() const
+{
+    return _phoneMotionEnabled;
+}
+
+void Gamepads::setPhoneMotion(bool phoneMotion)
+{
+    if (_phoneMotionEnabled == phoneMotion) {
+        return;
+    }
+
+    _phoneMotionEnabled = phoneMotion;
+    if (!_phoneMotionEnabled) {
+        stopMotion();
+    }
+    emit phoneMotionChanged();
+}
+
+bool Gamepads::hasPhoneMotion(int slot) const
+{
+    return _phoneMotionEnabled && slot == MotionSlot;
+}
+
+void Gamepads::setMotionEventState(int slot, int motionType, int reportRateHz)
+{
+    qDebug() << "Host motion request: slot" << slot << "type" << motionType << "rate" << reportRateHz;
+    if (hasPhoneMotion(slot) && _controllers[slot]) {
+        _phoneMotion.setReportRate(motionType, reportRateHz);
+    }
+}
+
+void Gamepads::sendMotion(int motionType, float x, float y, float z)
+{
+    if (_session && _controllers[MotionSlot]) {
+        _session->sendControllerMotion(MotionSlot, motionType, x, y, z);
+    }
+}
+
+void Gamepads::stopMotion()
+{
+    _phoneMotion.stopAll();
 }
 
 bool Gamepads::getPhoneRumble() const
