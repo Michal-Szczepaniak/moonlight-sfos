@@ -15,12 +15,48 @@ Session *Session::s_active = nullptr;
 Session::Session(ComputerManager* manager, StreamingPreferences* streamingPreferences, QObject *parent)
     : QObject(parent), _manager(manager), _streamingPreferences(streamingPreferences)
 {
+    connect(this, &Session::streamStarted, this, [this]() { setStreaming(true); });
+    connect(this, &Session::streamStopped, this, [this]() { setStreaming(false); });
     _statsTimer.setInterval(1000);
     connect(&_statsTimer, &QTimer::timeout, this, &Session::updateStats);
+    connect(this, &Session::streamStarted, &_wifiPin, [this]() { _wifiPin.setStreaming(true); });
+    connect(this, &Session::streamStopped, &_wifiPin, [this]() { _wifiPin.setStreaming(false); });
+}
+
+void Session::setCurrentApp(int computerIndex, int appId)
+{
+    QString name;
+    if (computerIndex >= 0 && computerIndex < _manager->getComputerCount()) {
+        QReadLocker locker(&_manager->lock());
+        for (const NvApp &app : _manager->getComputer(computerIndex)->appList) {
+            if (app.id == appId) {
+                name = app.name;
+                break;
+            }
+        }
+    }
+
+    _appName = name;
+    _appId = appId;
+    emit appChanged();
+}
+
+void Session::setStreaming(bool streaming)
+{
+    if (_streaming != streaming) {
+        _streaming = streaming;
+        emit streamingChanged();
+    }
+}
+
+void Session::requestStop()
+{
+    emit stopRequested();
 }
 
 void Session::startApp(int computerIndex, int appId)
 {
+    setCurrentApp(computerIndex, appId);
     updateStreamConfig();
 
     QtConcurrent::run([this](int computerIndex, int appId) {
@@ -217,6 +253,8 @@ void Session::stopStream()
     LiStopConnection();
     s_active = nullptr;
     _player = nullptr;
+    _wifiPin.setStreaming(false);
+    setStreaming(false);
 }
 
 void Session::sendMousePosition(int x, int y, int width, int height)
@@ -224,12 +262,71 @@ void Session::sendMousePosition(int x, int y, int width, int height)
     LiSendMousePositionEvent(x, y, width, height);
 }
 
+void Session::sendMouseMove(int deltaX, int deltaY)
+{
+    LiSendMouseMoveEvent(short(qBound(-32768, deltaX, 32767)), short(qBound(-32768, deltaY, 32767)));
+}
+
+static int moonlightMouseButton(int qtButton)
+{
+    switch (qtButton) {
+    case Qt::LeftButton:
+        return BUTTON_LEFT;
+    case Qt::RightButton:
+        return BUTTON_RIGHT;
+    case Qt::MiddleButton:
+        return BUTTON_MIDDLE;
+    case Qt::BackButton:
+        return BUTTON_X1;
+    case Qt::ForwardButton:
+        return BUTTON_X2;
+    default:
+        return 0;
+    }
+}
+
 void Session::sendMouseButton(int button, bool pressed)
 {
-    LiSendMouseButtonEvent(
-        pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE,
-        button == Qt::RightButton ? BUTTON_RIGHT : BUTTON_LEFT
-    );
+    const int moonlightButton = moonlightMouseButton(button);
+    if (moonlightButton) {
+        LiSendMouseButtonEvent(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, moonlightButton);
+    }
+}
+
+void Session::sendMouse(const QMouseEvent &event)
+{
+    const QRectF area = _player->getVideoArea();
+    if (area.width() <= 0 || area.height() <= 0) {
+        return;
+    }
+
+    const QPointF position = _player->mapFromScene(event.localPos());
+    const qreal x = qBound<qreal>(0, position.x() - area.x(), area.width());
+    const qreal y = qBound<qreal>(0, position.y() - area.y(), area.height());
+    LiSendMousePositionEvent(short(x), short(y), short(area.width()), short(area.height()));
+
+    switch (event.type()) {
+    case QEvent::MouseButtonPress:
+    case QEvent::MouseButtonDblClick:
+        sendMouseButton(event.button(), true);
+        break;
+    case QEvent::MouseButtonRelease:
+        sendMouseButton(event.button(), false);
+        break;
+    default:
+        break;
+    }
+}
+
+void Session::sendWheel(const QWheelEvent &event)
+{
+    const QPoint delta = event.angleDelta();
+    if (delta.y() != 0) {
+        LiSendHighResScrollEvent(short(qBound(-32768, delta.y(), 32767)));
+    }
+    if (delta.x() != 0) {
+        LiSendHighResHScrollEvent(short(qBound(-32768, -delta.x(), 32767)));
+    }
 }
 
 void Session::sendScroll(int amount)
@@ -317,6 +414,25 @@ bool Session::eventFilter(QObject *watched, QEvent *event)
     case QEvent::TabletRelease:
         sendPen(LI_TOUCH_EVENT_UP, *static_cast<QTabletEvent *>(event));
         return true;
+    case QEvent::MouseMove:
+    case QEvent::MouseButtonPress:
+    case QEvent::MouseButtonRelease:
+    case QEvent::MouseButtonDblClick: {
+        const QMouseEvent &mouseEvent = *static_cast<QMouseEvent *>(event);
+        if (mouseEvent.source() != Qt::MouseEventNotSynthesized) {
+            return QObject::eventFilter(watched, event);
+        }
+        sendMouse(mouseEvent);
+        return true;
+    }
+    case QEvent::Wheel: {
+        const QWheelEvent &wheelEvent = *static_cast<QWheelEvent *>(event);
+        if (wheelEvent.source() != Qt::MouseEventNotSynthesized) {
+            return QObject::eventFilter(watched, event);
+        }
+        sendWheel(wheelEvent);
+        return true;
+    }
     default:
         return QObject::eventFilter(watched, event);
     }
@@ -493,6 +609,8 @@ void Session::updateStats()
     _networkDroppedFrames = _droppedFrames.exchange(0);
     _rtt = rtt;
     _rttVariance = rttVariance;
+    _audioPendingMs = LiGetPendingAudioDuration();
+    _audioQueuedMs = _player ? _player->queuedAudioMs() : 0;
 
     emit statsChanged();
 }

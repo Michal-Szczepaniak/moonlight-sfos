@@ -1,7 +1,6 @@
 #pragma once
 
 #include <QQuickPaintedItem>
-#include <AudioResourceQt>
 #include <gst/gst.h>
 
 class QtCamViewfinderRendererNemo;
@@ -26,6 +25,7 @@ public:
     bool setupAudio(int sampleRate, int channelCount, int samplesPerFrame);
     void startAudio();
     void pushAudioSample(const char *data, int length);
+    int queuedAudioMs() const;
     void stopAudio();
 
 protected:
@@ -38,15 +38,15 @@ private slots:
     void onUpdateRequested();
 
 private:
-    GstClockTime currentAudioRunningTime() const;
+    void choosePlayoutDelay();
 
     QtCamViewfinderRendererNemo *_renderer;
-    AudioResourceQt::AudioResource _audioResource;
     GstElement *_videoSink = nullptr;
     GstElement *_pipeline = nullptr;
     GstElement *_appsrc = nullptr;
     GstElement *_audioPipeline = nullptr;
     GstElement *_audioSource = nullptr;
+    GstElement *_audioSink = nullptr;
     GstClockTime _audioFrameDuration = 0;
-    GstClockTime _nextAudioTimestamp = GST_CLOCK_TIME_NONE;
+    bool _playoutDelayChosen = false;
 };

@@ -17,6 +17,7 @@ public:
         PairedRole,
         AddressRole,
         StatusRole,
+        CanWakeRole,
     };
 
     enum ComputerStatus {
@@ -36,6 +37,8 @@ public:
 
     Q_INVOKABLE void addComputer(QString address);
     Q_INVOKABLE void pair(int index);
+    Q_INVOKABLE void wake(int index);
+    Q_INVOKABLE void removeComputer(int index);
     Q_INVOKABLE void pollComputers();
 
     int rowCount(const QModelIndex &parent = QModelIndex()) const override;

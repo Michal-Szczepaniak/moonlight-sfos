@@ -1,9 +1,11 @@
 #pragma once
 
 #include <QFuture>
+#include <QMouseEvent>
 #include <QObject>
 #include <QTabletEvent>
 #include <QTimer>
+#include <QWheelEvent>
 #include <atomic>
 
 #include <backend/nvcomputer.h>
@@ -11,6 +13,7 @@
 #include "computermanager.h"
 #include "player.h"
 #include "streamingpreferences.h"
+#include "wifipin.h"
 
 class Session : public QObject
 {
@@ -22,6 +25,11 @@ class Session : public QObject
     Q_PROPERTY(int networkDroppedFrames READ getNetworkDroppedFrames NOTIFY statsChanged)
     Q_PROPERTY(int rtt READ getRtt NOTIFY statsChanged)
     Q_PROPERTY(int rttVariance READ getRttVariance NOTIFY statsChanged)
+    Q_PROPERTY(int audioPendingMs READ getAudioPendingMs NOTIFY statsChanged)
+    Q_PROPERTY(int audioQueuedMs READ getAudioQueuedMs NOTIFY statsChanged)
+    Q_PROPERTY(QString appName READ getAppName NOTIFY appChanged)
+    Q_PROPERTY(int appId READ getAppId NOTIFY appChanged)
+    Q_PROPERTY(bool streaming READ isStreaming NOTIFY streamingChanged)
 
 public:
     explicit Session(ComputerManager* manager, StreamingPreferences* streamingPreferences, QObject *parent = nullptr);
@@ -30,7 +38,9 @@ public:
     Q_INVOKABLE void quitApp(int computerIndex, int appId);
     Q_INVOKABLE void startStream(Player *player);
     Q_INVOKABLE void stopStream();
+    Q_INVOKABLE void requestStop();
     Q_INVOKABLE void sendMousePosition(int x, int y, int width, int height);
+    Q_INVOKABLE void sendMouseMove(int deltaX, int deltaY);
     Q_INVOKABLE void sendMouseButton(int button, bool pressed);
     Q_INVOKABLE void sendScroll(int amount);
     Q_INVOKABLE void sendText(const QString &text);
@@ -62,6 +72,11 @@ public:
     int getNetworkDroppedFrames() const { return _networkDroppedFrames; }
     int getRtt() const { return _rtt; }
     int getRttVariance() const { return _rttVariance; }
+    int getAudioPendingMs() const { return _audioPendingMs; }
+    int getAudioQueuedMs() const { return _audioQueuedMs; }
+    QString getAppName() const { return _appName; }
+    int getAppId() const { return _appId; }
+    bool isStreaming() const { return _streaming; }
 
 private:
     void updateStreamConfig();
@@ -102,9 +117,20 @@ signals:
     void error(QString message);
     void statsChanged();
     void rumble(int slot, int lowFrequency, int highFrequency);
+    void appChanged();
+    void streamingChanged();
+    void stopRequested();
 
 private:
+    void setCurrentApp(int computerIndex, int appId);
+    void setStreaming(bool streaming);
+    void sendMouse(const QMouseEvent &event);
+    void sendWheel(const QWheelEvent &event);
+
     ComputerManager* _manager;
+    QString _appName;
+    int _appId = 0;
+    bool _streaming = false;
     StreamingPreferences* _streamingPreferences;
     STREAM_CONFIGURATION _streamConfig;
     QString _rtspUrl;
@@ -116,6 +142,7 @@ private:
     std::atomic<int> _receivedBytes{0};
     int _lastFrameNumber = 0;
     QTimer _statsTimer;
+    WifiPin _wifiPin;
     std::atomic<int> _videoCodec{0};
     std::atomic<int> _videoWidth{0};
     std::atomic<int> _videoHeight{0};
@@ -127,4 +154,6 @@ private:
     int _networkDroppedFrames = 0;
     int _rtt = 0;
     int _rttVariance = 0;
+    int _audioPendingMs = 0;
+    int _audioQueuedMs = 0;
 };

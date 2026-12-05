@@ -19,6 +19,20 @@ void ComputerModel::pair(int index)
     _manager->pair(index);
 }
 
+void ComputerModel::wake(int index)
+{
+    _manager->wake(index);
+}
+
+void ComputerModel::removeComputer(int index)
+{
+    if (index < 0 || index >= rowCount()) return;
+
+    beginRemoveRows(QModelIndex(), index, index);
+    _manager->removeComputer(index);
+    endRemoveRows();
+}
+
 void ComputerModel::pollComputers()
 {
     _manager->pollComputers();
@@ -54,6 +68,8 @@ QVariant ComputerModel::data(const QModelIndex &index, int role) const
         }
     case AddressRole:
         return computer->activeAddress.address();
+    case CanWakeRole:
+        return !computer->macAddress.isEmpty();
     case StatusRole:
         switch (computer->state) {
         case NvComputer::CS_ONLINE:
@@ -76,6 +92,7 @@ QHash<int, QByteArray> ComputerModel::roleNames() const
     roles[PairedRole] = "paired";
     roles[AddressRole] = "address";
     roles[StatusRole] = "status";
+    roles[CanWakeRole] = "canWake";
     return roles;
 }
 

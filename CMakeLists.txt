@@ -13,8 +13,8 @@ pkg_search_module(GSTREAMER_APP gstreamer-app-1.0 REQUIRED)
 pkg_search_module(NEMO_GSTREAMER_INTERFACES nemo-gstreamer-interfaces-1.0 REQUIRED)
 pkg_search_module(EGL egl REQUIRED)
 pkg_search_module(OPENGL_EXTENSIONS Qt5OpenGLExtensions REQUIRED)
-pkg_search_module(AUDIORESOURCE audioresource-qt REQUIRED)
 pkg_search_module(SDL2 sdl2 REQUIRED)
+pkg_search_module(QT5FEEDBACK Qt5Feedback REQUIRED)
 
 set(THREADS_PREFER_PTHREAD_FLAG ON)
 find_package(Threads REQUIRED)
@@ -33,6 +33,8 @@ add_executable(moonlight-sfos
     $<TARGET_OBJECTS:enet>
     $<TARGET_OBJECTS:moonlight-common-c>
     )
+add_executable(wifi-pin helpers/wifi-pin.cpp)
+
 target_compile_definitions(moonlight-sfos PRIVATE
     $<$<OR:$<CONFIG:Debug>,$<CONFIG:RelWithDebInfo>>:QT_QML_DEBUG>
 )
@@ -45,13 +47,14 @@ target_include_directories(moonlight-sfos PRIVATE
     ${GSTREAMER_APP_INCLUDE_DIRS}
     ${NEMO_GSTREAMER_INTERFACES_INCLUDE_DIRS}
     ${EGL_INCLUDE_DIRS}
-    ${AUDIORESOURCE_INCLUDE_DIRS}
     ${SDL2_INCLUDE_DIRS}
+    ${QT5FEEDBACK_INCLUDE_DIRS}
     $<BUILD_INTERFACE:
     ${SAILFISH_INCLUDE_DIRS}
 >)
 target_link_libraries(moonlight-sfos
     Qt5::Quick
+    Qt5::Network
     Qt5::Concurrent
     Qt5::OpenGL
     Qt5::OpenGLExtensions
@@ -65,8 +68,8 @@ target_link_libraries(moonlight-sfos
     ${NEMO_GSTREAMER_INTERFACES_LDFLAGS}
     ${EGL_LDFLAGS}
     ${OPENGL_EXTENSIONS_STATIC_LDFLAGS}
-    ${AUDIORESOURCE_LDFLAGS}
     ${SDL2_LDFLAGS}
+    ${QT5FEEDBACK_LDFLAGS}
 )
 
 target_compile_options(moonlight-sfos PRIVATE
@@ -75,6 +78,10 @@ target_compile_options(moonlight-sfos PRIVATE
 
 install(TARGETS moonlight-sfos
     RUNTIME DESTINATION bin
+)
+install(TARGETS wifi-pin
+    RUNTIME DESTINATION libexec/moonlight-sfos
+    PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE SETUID
 )
 install(DIRECTORY qml
     DESTINATION share/moonlight-sfos
@@ -85,6 +92,9 @@ install(DIRECTORY translations
 )
 install(FILES moonlight-sfos.desktop
     DESTINATION share/applications
+)
+install(FILES xpolicy/moonlight-sfos.conf
+    DESTINATION /etc/pulse/xpolicy.conf.d
 )
 install(FILES icons/86x86/moonlight-sfos.png
     DESTINATION share/icons/hicolor/86x86/apps
@@ -110,6 +120,9 @@ add_custom_target(distfiles
         qml/pages/Stream.qml
         qml/pages/About.qml
         qml/pages/Settings.qml
+        qml/components/CoverGrid.qml
+        qml/components/CoverItem.qml
+        qml/pages/InputLatency.qml
         qml/dialogs/PairDialog.qml
         rpm/moonlight-sfos.spec
         ${TsFiles})

@@ -1,7 +1,9 @@
 #include <QtQuick>
+#include <QNetworkConfigurationManager>
 #include <appmodel.h>
 #include <sailfishapp.h>
 
+#include "boxartmanager.h"
 #include "computermanager.h"
 #include "computermodel.h"
 #include "gamepads.h"
@@ -9,6 +11,7 @@
 #include "quickviewhelper.h"
 #include "session.h"
 #include "streamingpreferences.h"
+#include "wifipin.h"
 
 int main(int argc, char *argv[])
 {
@@ -18,10 +21,13 @@ int main(int argc, char *argv[])
     QScopedPointer<QGuiApplication> app(SailfishApp::application(argc, argv));
     QSharedPointer<QQuickView> view(SailfishApp::createView());
     QuickViewHelper::setView(view.data());
+    WifiPin::unpinStale();
 
+    QNetworkConfigurationManager networkConfigurationManager;
     ComputerManager computerManager;
     ComputerModel computerModel(&computerManager);
-    AppModel appModel(&computerManager);
+    BoxArtManager boxArtManager(&computerManager);
+    AppModel appModel(&computerManager, &boxArtManager);
     StreamingPreferences streamingPreferences;
     Session session(&computerManager, &streamingPreferences);
     view->installEventFilter(&session);

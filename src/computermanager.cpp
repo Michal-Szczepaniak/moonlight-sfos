@@ -68,6 +68,38 @@ void ComputerManager::addComputer(QString address)
     });
 }
 
+void ComputerManager::wake(int index)
+{
+    NvComputer computer;
+    {
+        QReadLocker locker(&_lock);
+        if (index < 0 || index >= _computers.count()) return;
+        computer = *_computers[index];
+    }
+
+    QtConcurrent::run([computer]() {
+        if (!computer.wake()) {
+            qWarning() << "Failed to wake" << computer.name;
+        }
+    });
+}
+
+void ComputerManager::removeComputer(int index)
+{
+    NvComputer *computer = nullptr;
+    {
+        QWriteLocker locker(&_lock);
+        if (index < 0 || index >= _computers.count()) return;
+        computer = _computers.takeAt(index);
+    }
+
+    const QString uuid = computer->uuid;
+    delete computer;
+
+    emit saveComputers();
+    emit computerRemoved(uuid);
+}
+
 void ComputerManager::pair(int index)
 {
     std::random_device rd;
@@ -146,6 +178,7 @@ void ComputerManager::pollComputers()
         }
 
         for (NvComputer& computer : snapshots) {
+            bool reached = false;
             for (NvAddress& address : computer.uniqueAddresses()) {
                 NvHTTP http(address, 0, computer.serverCert, !computer.isNvidiaServerSoftware, &nam);
 
@@ -179,10 +212,40 @@ void ComputerManager::pollComputers()
                     emit computerChanged(index);
                 }
 
+                reached = true;
                 break;
+            }
+
+            if (!reached) {
+                markOffline(computer.uuid);
             }
         }
     });
+}
+
+void ComputerManager::markOffline(const QString &uuid)
+{
+    int index = -1;
+    {
+        QWriteLocker locker(&_lock);
+        for (int i = 0; i < _computers.count(); i++) {
+            NvComputer *computer = _computers[i];
+            if (computer->uuid != uuid) {
+                continue;
+            }
+
+            QWriteLocker computerLocker(&computer->lock);
+            if (computer->state != NvComputer::CS_OFFLINE) {
+                computer->state = NvComputer::CS_OFFLINE;
+                index = i;
+            }
+            break;
+        }
+    }
+
+    if (index >= 0) {
+        emit computerChanged(index);
+    }
 }
 
 void ComputerManager::fetchApps(int index)

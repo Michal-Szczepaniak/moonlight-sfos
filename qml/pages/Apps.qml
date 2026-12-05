@@ -1,5 +1,6 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
+import "../components"
 
 Page {
     id: page
@@ -9,14 +10,26 @@ Page {
     property int computer
     property string launchingApp
 
+    function leaveIfOffline() {
+        if (appModel.computerOffline && status === PageStatus.Active && !pageStack.busy) {
+            pageStack.pop()
+        }
+    }
+
     onStatusChanged: if (status === PageStatus.Active) {
                          appModel.computerIndex = computer
+                         computerModel.pollComputers()
+                         leaveIfOffline()
                      }
 
-    BusyIndicator {
-        anchors.centerIn: parent
-        size: BusyIndicatorSize.Large
-        running: launchingApp !== ""
+    Connections {
+        target: appModel
+        onComputerOfflineChanged: leaveIfOffline()
+    }
+
+    Connections {
+        target: pageStack
+        onBusyChanged: leaveIfOffline()
     }
 
     Notice {
@@ -39,46 +52,35 @@ Page {
         }
     }
 
-    SilicaFlickable {
+    CoverGrid {
         anchors.fill: parent
-        flickableDirection: Flickable.VerticalFlick
 
-        PageHeader {
-            id: header
+        header: PageHeader {
             title: qsTr("Apps")
         }
 
-        SilicaListView {
-            anchors {
-                left: parent.left
-                right: parent.right
-                bottom: parent.bottom
-                top: header.bottom
+        model: appModel
+
+        delegate: CoverItem {
+            enabled: launchingApp === ""
+            busy: launchingApp === name
+            source: boxArt
+            fallbackIcon: "image://theme/icon-m-game-controller"
+            text: name
+            running: model.running
+            actions: model.running
+                     ? [{ action: "quit", iconSource: "image://theme/icon-cover-cancel" }]
+                     : []
+
+            onActionTriggered: {
+                if (action === "quit") {
+                    session.quitApp(computer, appId)
+                }
             }
 
-            model: appModel
-
-            delegate: ListItem {
-                enabled: launchingApp === ""
-
-                DetailItem {
-                    anchors.verticalCenter: parent.verticalCenter
-                    label: name
-                    value: running ? qsTr("Running") : qsTr("Not running")
-                }
-
-                menu: ContextMenu {
-                    MenuItem {
-                        text: qsTr("Quit")
-                        enabled: running
-                        onClicked: session.quitApp(computer, appId)
-                    }
-                }
-
-                onClicked: {
-                    launchingApp = name
-                    session.startApp(computer, appId)
-                }
+            onClicked: {
+                launchingApp = name
+                session.startApp(computer, appId)
             }
         }
     }

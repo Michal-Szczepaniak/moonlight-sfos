@@ -141,6 +141,34 @@ Page {
                 checked: streamingPreferences.touchPassthrough
                 onCheckedChanged: streamingPreferences.touchPassthrough = checked
             }
+
+            TextSwitch {
+                text: qsTr("Trackpad mode")
+                description: qsTr("Drag to move the cursor, tap to click, long press and drag to hold the button")
+                enabled: !streamingPreferences.touchPassthrough
+                checked: streamingPreferences.trackpadMode
+                onCheckedChanged: streamingPreferences.trackpadMode = checked
+            }
+
+            TextSwitch {
+                text: qsTr("Phone rumble")
+                description: qsTr("Vibrate the phone when the host sends gamepad rumble")
+                checked: streamingPreferences.phoneRumble
+                onCheckedChanged: streamingPreferences.phoneRumble = checked
+            }
+
+            SectionHeader {
+                text: qsTr("Diagnostics")
+            }
+
+            BackgroundItem {
+                Label {
+                    x: Theme.horizontalPageMargin
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: qsTr("Input diagnostics")
+                }
+                onClicked: pageStack.push(Qt.resolvedUrl("InputLatency.qml"))
+            }
         }
 
         VerticalScrollDecorator {}

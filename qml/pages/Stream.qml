@@ -1,5 +1,6 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
+import Nemo.KeepAlive 1.2
 import com.verdanditeam.moonlight 1.0
 
 Page {
@@ -8,6 +9,14 @@ Page {
     property string appName
     property bool streamRequested: false
     property bool connected: false
+
+    DisplayBlanking {
+        preventBlanking: page.connected
+    }
+
+    KeepAlive {
+        enabled: page.connected
+    }
 
     allowedOrientations: Orientation.LandscapeMask
     backNavigation: !connected
@@ -37,6 +46,15 @@ Page {
     }
 
     MultiPointTouchArea {
+        id: touchArea
+
+        readonly property bool trackpad: streamingPreferences.trackpadMode
+        property real trackpadSensitivity: 1.0
+        property bool moving: false
+        property real lastX
+        property real lastY
+        property real remainderX
+        property real remainderY
         property int primaryPointId: -1
         property real pressX
         property real pressY
@@ -92,7 +110,48 @@ Page {
                 || Math.abs(point.y - startY) > Theme.startDragDistance
         }
 
+        function wholePart(value) {
+            return value < 0 ? Math.ceil(value) : Math.floor(value)
+        }
+
+        function sendRelative(deltaX, deltaY) {
+            remainderX += deltaX * trackpadSensitivity
+            remainderY += deltaY * trackpadSensitivity
+            var moveX = wholePart(remainderX)
+            var moveY = wholePart(remainderY)
+            remainderX -= moveX
+            remainderY -= moveY
+            if (moveX !== 0 || moveY !== 0) {
+                session.sendMouseMove(moveX, moveY)
+            }
+        }
+
+        function moveTrackpad(point) {
+            if (!moving && isPastDragThreshold(point, pressX, pressY)) {
+                moving = true
+                longPressTimer.stop()
+                if (!dragging) {
+                    leftClickCancelled = true
+                }
+                lastX = point.x
+                lastY = point.y
+            }
+
+            if (moving) {
+                if (secondaryPointId === -1) {
+                    sendRelative(point.x - lastX, point.y - lastY)
+                }
+                lastX = point.x
+                lastY = point.y
+            }
+        }
+
         function movePrimary(point) {
+            if (trackpad) {
+                moveTrackpad(point)
+                return
+            }
+
             if (!dragging && !leftClickCancelled && secondaryPointId === -1
                     && isPastDragThreshold(point, pressX, pressY)) {
                 dragging = true
@@ -139,8 +198,16 @@ Page {
                     dragging = false
                     leftClickCancelled = false
                     keyboardGestureTriggered = false
-                    sendPosition(point)
+                    if (trackpad) {
+                        moving = false
+                        remainderX = 0
+                        remainderY = 0
+                        longPressTimer.restart()
+                    } else {
+                        sendPosition(point)
+                    }
                 } else if (secondaryPointId === -1) {
+                    longPressTimer.stop()
                     secondaryPointId = point.pointId
                     secondaryPressX = point.x
                     secondaryPressY = point.y
@@ -180,6 +247,7 @@ Page {
             for (var i = 0; i < touchPoints.length; i++) {
                 var point = touchPoints[i]
                 if (point.pointId === primaryPointId) {
+                    longPressTimer.stop()
                     if (dragging) {
                         session.sendMouseButton(Qt.LeftButton, false)
                     } else if (!leftClickCancelled) {
@@ -203,9 +271,11 @@ Page {
                 return
             }
 
+            longPressTimer.stop()
             if (dragging) {
                 session.sendMouseButton(Qt.LeftButton, false)
             }
+            dragging = false
             primaryPointId = -1
             secondaryPointId = -1
             scrolling = false
@@ -216,10 +286,24 @@ Page {
                 pageStack.pop()
             }
         }
+
+        Timer {
+            id: longPressTimer
+
+            interval: 500
+            onTriggered: {
+                if (touchArea.primaryPointId !== -1 && !touchArea.dragging && !touchArea.leftClickCancelled
+                        && touchArea.secondaryPointId === -1) {
+                    touchArea.dragging = true
+                    session.sendMouseButton(Qt.LeftButton, true)
+                }
+            }
+        }
     }
 
     Gamepads {
         id: gamepads
+        phoneRumble: streamingPreferences.phoneRumble
     }
 
     Component.onCompleted: gamepads.session = session
@@ -275,7 +359,7 @@ Page {
             id: statsLabel
             anchors.centerIn: parent
             font.pixelSize: Theme.fontSizeTiny
-            text: qsTr("%1\n%2\n%3 FPS · %4 Mbps\nDropped frames: %5\nRTT: %6 ± %7 ms")
+            text: qsTr("%1\n%2\n%3 FPS · %4 Mbps\nDropped frames: %5\nRTT: %6 ± %7 ms\nAudio queue: %8 ms received · %9 ms decoding")
                 .arg(session.videoFormat)
                 .arg(session.audioFormat)
                 .arg(session.incomingFps)
@@ -283,6 +367,8 @@ Page {
                 .arg(session.networkDroppedFrames)
                 .arg(session.rtt)
                 .arg(session.rttVariance)
+                .arg(session.audioPendingMs)
+                .arg(session.audioQueuedMs)
         }
     }
 
@@ -313,15 +399,27 @@ Page {
             connected = true
             exitNotice.show()
         }
-        onStreamStopped: {
-            if (pageStack.currentPage === page) {
-                pageStack.pop()
-            }
+        onStreamStopped: page.leave()
+        onStopRequested: page.leave()
+        onError: page.leave()
+    }
+
+    property bool leaving: false
+
+    function leave() {
+        leaving = true
+        leaveWhenIdle()
+    }
+
+    function leaveWhenIdle() {
+        if (leaving && pageStack.currentPage === page && !pageStack.busy) {
+            leaving = false
+            pageStack.pop()
         }
-        onError: {
-            if (pageStack.currentPage === page) {
-                pageStack.pop()
-            }
-        }
+    }
+
+    Connections {
+        target: pageStack
+        onBusyChanged: page.leaveWhenIdle()
     }
 }

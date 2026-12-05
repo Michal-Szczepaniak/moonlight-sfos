@@ -14,6 +14,8 @@ class StreamingPreferences : public QObject
     Q_PROPERTY(bool playAudioOnHost READ getPlayAudioOnHost WRITE setPlayAudioOnHost NOTIFY playAudioOnHostChanged)
     Q_PROPERTY(bool showStats READ getShowStats WRITE setShowStats NOTIFY showStatsChanged)
     Q_PROPERTY(bool touchPassthrough READ getTouchPassthrough WRITE setTouchPassthrough NOTIFY touchPassthroughChanged)
+    Q_PROPERTY(bool trackpadMode READ getTrackpadMode WRITE setTrackpadMode NOTIFY trackpadModeChanged)
+    Q_PROPERTY(bool phoneRumble READ getPhoneRumble WRITE setPhoneRumble NOTIFY phoneRumbleChanged)
 
 public:
     enum VideoCodec {
@@ -35,6 +37,8 @@ public:
     bool getPlayAudioOnHost() const;
     bool getShowStats() const;
     bool getTouchPassthrough() const;
+    bool getTrackpadMode() const;
+    bool getPhoneRumble() const;
 
     void setWidth(int width);
     void setHeight(int height);
@@ -44,6 +48,8 @@ public:
     void setPlayAudioOnHost(bool playAudioOnHost);
     void setShowStats(bool showStats);
     void setTouchPassthrough(bool touchPassthrough);
+    void setTrackpadMode(bool trackpadMode);
+    void setPhoneRumble(bool phoneRumble);
 
 signals:
     void widthChanged();
@@ -54,6 +60,8 @@ signals:
     void playAudioOnHostChanged();
     void showStatsChanged();
     void touchPassthroughChanged();
+    void trackpadModeChanged();
+    void phoneRumbleChanged();
 
 private:
     bool store(const char *key, const QVariant &value);

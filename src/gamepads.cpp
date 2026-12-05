@@ -1,6 +1,7 @@
 #include "gamepads.h"
 
 #include <QDebug>
+#include <QStringList>
 
 Gamepads::Gamepads(QObject *parent)
     : QObject(parent)
@@ -100,11 +101,66 @@ void Gamepads::rumble(int slot, int lowFrequency, int highFrequency)
 {
     const Uint32 rumbleDurationMs = 30000;
 
+    if (_phoneRumble) {
+        rumblePhone(lowFrequency, highFrequency);
+    }
+
     if (slot < 0 || slot >= MaxControllers || !_controllers[slot]) {
         return;
     }
 
     SDL_GameControllerRumble(_controllers[slot], lowFrequency, highFrequency, rumbleDurationMs);
+}
+
+void Gamepads::rumblePhone(int lowFrequency, int highFrequency)
+{
+    const int rumbleDurationMs = 30000;
+
+    const int strength = qMax(lowFrequency, highFrequency);
+    if (strength == 0) {
+        _phoneEffect.stop();
+        return;
+    }
+
+    _phoneEffect.setIntensity(strength / 65535.0);
+    _phoneEffect.setDuration(rumbleDurationMs);
+    if (_phoneEffect.state() != QFeedbackEffect::Running) {
+        _phoneEffect.start();
+    }
+}
+
+QString Gamepads::testRumble()
+{
+    const Uint32 testDurationMs = 1000;
+
+    QStringList results;
+    if (_phoneRumble) {
+        _phoneEffect.setIntensity(1.0);
+        _phoneEffect.setDuration(testDurationMs);
+        _phoneEffect.start();
+        results << tr("Phone: rumble sent");
+    }
+
+    for (int slot = 0; slot < MaxControllers; slot++) {
+        SDL_GameController *controller = _controllers[slot];
+        if (!controller) {
+            continue;
+        }
+
+        const QString name = QString::fromUtf8(SDL_GameControllerName(controller));
+        if (SDL_GameControllerRumble(controller, 0xFFFF, 0xFFFF, testDurationMs) == 0) {
+            results << tr("%1: rumble sent").arg(name);
+        } else {
+            const QString error = QString::fromUtf8(SDL_GetError());
+            qWarning() << "Rumble failed for" << name << ":" << error;
+            results << tr("%1: %2").arg(name, error);
+        }
+    }
+
+    if (results.isEmpty()) {
+        return tr("No gamepads connected");
+    }
+    return results.join(QLatin1Char('\n'));
 }
 
 static short invertAxis(short value)
@@ -199,6 +255,9 @@ void Gamepads::pollEvents()
             removeController(event.cdevice.which);
             break;
         case SDL_CONTROLLERBUTTONDOWN:
+            emit buttonPressed();
+            sendState(slotForInstance(event.cbutton.which));
+            break;
         case SDL_CONTROLLERBUTTONUP:
             sendState(slotForInstance(event.cbutton.which));
             break;
@@ -227,10 +286,29 @@ void Gamepads::setSession(Session *session)
         disconnect(_session, &Session::rumble, this, &Gamepads::rumble);
     }
 
+    _phoneEffect.stop();
     _session = session;
     if (_session) {
         connect(_session, &Session::streamStarted, this, &Gamepads::announceControllers);
         connect(_session, &Session::rumble, this, &Gamepads::rumble);
     }
     emit sessionChanged();
+}
+
+bool Gamepads::getPhoneRumble() const
+{
+    return _phoneRumble;
+}
+
+void Gamepads::setPhoneRumble(bool phoneRumble)
+{
+    if (_phoneRumble == phoneRumble) {
+        return;
+    }
+
+    _phoneRumble = phoneRumble;
+    if (!_phoneRumble) {
+        _phoneEffect.stop();
+    }
+    emit phoneRumbleChanged();
 }

@@ -1,5 +1,6 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
+import "../components"
 import com.verdanditeam.moonlight 1.0
 
 Page {
@@ -15,9 +16,27 @@ Page {
         onTriggered: computerModel.pollComputers()
     }
 
-    SilicaFlickable {
+    onStatusChanged: {
+        if (status === PageStatus.Active) {
+            computerModel.pollComputers()
+        } else {
+            computerGrid.housekeeping = false
+        }
+    }
+
+    RemorsePopup {
+        id: removeRemorse
+    }
+
+    Notice {
+        id: wakeNotice
+        duration: 3000
+    }
+
+    CoverGrid {
+        id: computerGrid
+
         anchors.fill: parent
-        flickableDirection: Flickable.VerticalFlick
 
         PullDownMenu {
             MenuItem {
@@ -42,48 +61,44 @@ Page {
             }
         }
 
-        PageHeader {
-            id: header
+        header: PageHeader {
             title: qsTr("Computers")
         }
 
-        SilicaListView {
-            anchors {
-                left: parent.left
-                right: parent.right
-                bottom: parent.bottom
-                top: header.bottom
+        model: computerModel
+
+        delegate: CoverItem {
+            fallbackIcon: "image://theme/icon-l-computer"
+            text: name
+            description: (status === ComputerModel.StatusOnline ? qsTr("Online") : qsTr("Offline"))
+                         + "\n"
+                         + (paired === ComputerModel.PairStatusPaired ? qsTr("Paired") : qsTr("Not paired"))
+            available: status === ComputerModel.StatusOnline
+            running: paired === ComputerModel.PairStatusPaired
+            closable: true
+
+            onCloseClicked: {
+                var removedIndex = index
+                computerGrid.housekeeping = false
+                removeRemorse.execute(qsTr("Removing %1").arg(name), function() {
+                    computerModel.removeComputer(removedIndex)
+                })
             }
 
-            model: computerModel
-
-            delegate: ListItem {
-                contentHeight: listItemColumn.height + Theme.paddingLarge*2
-
-                Column {
-                    id: listItemColumn
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width
-
-                    DetailItem {
-                        label: name
-                        value: address
+            onClicked: {
+                if (status !== ComputerModel.StatusOnline) {
+                    if (canWake) {
+                        computerModel.wake(index)
+                        wakeNotice.text = qsTr("Waking %1").arg(name)
+                        wakeNotice.show()
                     }
-
-                    DetailItem {
-                        label: paired === ComputerModel.PairStatusPaired ? qsTr("Paired") : qsTr("Not paired")
-                        value: status === ComputerModel.StatusOnline ? qsTr("Online") : qsTr("Offline")
-                    }
+                    return
                 }
 
-                onClicked: {
-                    if (status !== ComputerModel.StatusOnline) return;
-
-                    if (paired === ComputerModel.PairStatusPaired) {
-                        pageStack.push(Qt.resolvedUrl("Apps.qml"), {computer: index})
-                    } else if (paired === ComputerModel.PairStatusNotPaired) {
-                        computerModel.pair(index)
-                    }
+                if (paired === ComputerModel.PairStatusPaired) {
+                    pageStack.push(Qt.resolvedUrl("Apps.qml"), {computer: index})
+                } else if (paired === ComputerModel.PairStatusNotPaired) {
+                    computerModel.pair(index)
                 }
             }
         }
